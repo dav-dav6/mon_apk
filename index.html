@@ -1,8 +1,36 @@
 <!doctype html>
 <html lang="fr">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mon app</title>
-<h1>Bienvenue sur mon application</h1>
-<p>Bientôt : logements, hôtels et restaurants au Togo.</p>
+<style>
+body{margin:0;padding:20px;font-family:sans-serif;background:#F6F8F5;color:#14231F}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{min-height:90px;border:0;border-radius:16px;background:#0B5D4B;color:#fff;font-size:18px;font-weight:bold}
+.annonce{background:#fff;border-radius:14px;padding:16px;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>Trouvez votre place à Lomé</h1>
+<div class="grille">
+  <button onclick="voir('Maisons')">Maisons</button>
+  <button onclick="voir('Chambres')">Chambres</button>
+  <button onclick="voir('Hôtels')">Hôtels</button>
+  <button onclick="voir('Restaurants')">Restaurants</button>
+</div>
+<div id="liste"></div>
+<script>
+const annonces = {
+  'Maisons': 'Villa 3 chambres, Bè',
+  'Chambres': 'Chambre salon, Adidogomé',
+  'Hôtels': 'Hôtel exemple, Tokoin',
+  'Restaurants': 'Restaurant exemple, Agoè'
+};
+function voir(type) {
+  document.getElementById('liste').innerHTML =
+    '<h2>' + type + '</h2><div class="annonce">' + annonces[type] + '</div>';
+}
+</script>
+</body>
 </html>
