@@ -5,32 +5,134 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mon app</title>
 <style>
-body{margin:0;padding:20px;font-family:sans-serif;background:#F6F8F5;color:#14231F}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:20px 20px 90px;font-family:sans-serif;background:#F6F8F5;color:#14231F}
+h1{font-size:27px}
+section{display:none;flex-direction:column;gap:14px}
+section.on{display:flex}
+input{width:100%;height:50px;border:1px solid #B9C8C2;border-radius:14px;padding:0 16px;font-size:16px;background:#fff}
+button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color:#fff;font:bold 16px sans-serif;text-align:center;padding:15px;text-decoration:none}
+.clair{background:#fff;color:#14231F}
+.jaune{background:#F2B705;color:#14231F}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{min-height:90px;border:0;border-radius:16px;background:#0B5D4B;color:#fff;font-size:18px;font-weight:bold}
-.annonce{background:#fff;border-radius:14px;padding:16px;margin-top:12px}
+.grille button{min-height:100px;font-size:18px}
+.carte{background:#fff;border-radius:14px;padding:14px}
+.photo{height:140px;border-radius:14px;background:#D5E4DD;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.msg{max-width:80%;padding:12px;border-radius:16px;background:#fff;align-self:flex-start}
+.moi{background:#0B5D4B;color:#fff;align-self:flex-end}
+nav{position:fixed;bottom:0;left:0;right:0;display:none;gap:6px;padding:8px;background:#fff}
+nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </style>
 </head>
 <body>
+
+<section id="inscription" class="on">
+<h1>Créer un compte</h1>
+<label><input type="radio" name="role" checked style="width:auto;height:auto"> Client</label>
+<label><input type="radio" name="role" style="width:auto;height:auto"> Annonceur</label>
+<input placeholder="Nom complet">
+<input type="tel" placeholder="Numéro de téléphone">
+<input type="password" placeholder="Mot de passe">
+<button onclick="aller('accueil')">Créer mon compte</button>
+<small>Version d’essai : rien n’est enregistré.</small>
+</section>
+
+<section id="accueil">
 <h1>Trouvez votre place à Lomé</h1>
 <div class="grille">
-  <button onclick="voir('Maisons')">Maisons</button>
-  <button onclick="voir('Chambres')">Chambres</button>
-  <button onclick="voir('Hôtels')">Hôtels</button>
-  <button onclick="voir('Restaurants')">Restaurants</button>
+<button onclick="liste('Maisons')">Maisons</button>
+<button class="jaune" onclick="liste('Chambres')">Chambres</button>
+<button class="clair" onclick="liste('Hôtels')">Hôtels</button>
+<button class="clair" onclick="liste('Restaurants')">Restaurants</button>
 </div>
-<div id="liste"></div>
+</section>
+
+<section id="liste">
+<h1 id="titreListe"></h1>
+<input placeholder="Chercher un quartier" oninput="filtrer(this.value)" id="recherche">
+<div id="cartes"></div>
+</section>
+
+<section id="detail">
+<div class="photo" style="height:220px">Photo</div>
+<h1 id="titreDetail" style="margin:0"></h1>
+<strong>[Prix] FCFA</strong>
+<div class="carte">Annonce d’exemple</div>
+<button onclick="aller('discussion')">Discuter avec l’annonceur</button>
+<button class="clair" onclick="bientot()">Ouvrir WhatsApp</button>
+<div class="grille"><button class="clair" onclick="bientot()" style="min-height:50px;font-size:15px">Visitez leur TikTok</button><button class="jaune" onclick="bientot()" style="min-height:50px;font-size:15px">Localisation</button></div>
+</section>
+
+<section id="discussion">
+<h1>Discussion</h1>
+<div id="messages" style="display:flex;flex-direction:column;gap:10px">
+<div class="msg">Bonsoir, comment puis-je vous aider ?</div>
+</div>
+<input id="texte" placeholder="Votre message">
+<button onclick="envoyer()">Envoyer</button>
+</section>
+
+<section id="parametres">
+<h1>Paramètres</h1>
+<button class="clair" onclick="bientot()">Mon profil</button>
+<button class="clair" onclick="bientot()">Mes annonces</button>
+<button class="clair" onclick="bientot()">Notifications</button>
+<button class="clair" onclick="bientot()">Langue : français</button>
+<button class="clair" onclick="bientot()">Mot de passe</button>
+<button class="clair" onclick="bientot()">Confidentialité</button>
+<button class="clair" onclick="bientot()">Aide et contact</button>
+<button class="clair" onclick="bientot()">Signaler un problème</button>
+<button onclick="aller('inscription')">Se déconnecter</button>
+</section>
+
+<nav id="menu">
+<button onclick="aller('accueil')">Accueil</button>
+<button onclick="aller('discussion')">Discussion</button>
+<button onclick="aller('parametres')">Paramètres</button>
+</nav>
+
 <script>
+const $ = id => document.getElementById(id);
 const annonces = {
-  'Maisons': 'Villa 3 chambres, Bè',
-  'Chambres': 'Chambre salon, Adidogomé',
-  'Hôtels': 'Hôtel exemple, Tokoin',
-  'Restaurants': 'Restaurant exemple, Agoè'
+  Maisons: ['Villa 3 chambres, Bè', 'Maison 2 chambres, Agoè'],
+  Chambres: ['Chambre salon, Adidogomé', 'Studio meublé, Tokoin'],
+  'Hôtels': ['Hôtel exemple, Tokoin'],
+  Restaurants: ['Restaurant exemple, Agoè']
 };
-function voir(type) {
-  document.getElementById('liste').innerHTML =
-    '<h2>' + type + '</h2><div class="annonce">' + annonces[type] + '</div>';
+function aller(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  $('menu').style.display = id === 'inscription' ? 'none' : 'flex';
+  window.scrollTo(0, 0);
 }
+function liste(type) {
+  $('titreListe').textContent = type;
+  $('recherche').value = '';
+  $('cartes').innerHTML = '';
+  annonces[type].forEach(nom => {
+    const c = document.createElement('div');
+    c.className = 'carte';
+    c.style.marginBottom = '12px';
+    c.innerHTML = '<div class="photo">Photo</div><strong></strong><br>[Prix] FCFA';
+    c.querySelector('strong').textContent = nom;
+    c.onclick = () => { $('titreDetail').textContent = nom; aller('detail'); };
+    $('cartes').appendChild(c);
+  });
+  aller('liste');
+}
+function filtrer(t) {
+  [...$('cartes').children].forEach(c => c.hidden = !c.textContent.toLowerCase().includes(t.toLowerCase()));
+}
+function envoyer() {
+  const t = $('texte').value.trim();
+  if (!t) return;
+  const m = document.createElement('div');
+  m.className = 'msg moi';
+  m.textContent = t;
+  $('messages').appendChild(m);
+  $('texte').value = '';
+}
+function bientot() { alert('Bientôt disponible'); }
 </script>
 </body>
 </html>
