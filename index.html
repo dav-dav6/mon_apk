@@ -73,6 +73,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <a class="btn" id="wa" target="_blank" rel="noopener">Discuter sur WhatsApp</a>
 <a class="btn jaune" id="carteLien" target="_blank" rel="noopener">Localisation</a>
 <a class="btn clair" id="tiktok" target="_blank" rel="noopener">Visitez leur TikTok</a>
+<button class="clair" style="color:#A32D2D" onclick="signaler()">⚠️ Signaler cette annonce</button>
 </section>
 
 <section id="publier">
@@ -173,7 +174,21 @@ function carte(a) {
   c.append(texte('strong', a.titre), texte('div', a.quartier + ' · ' + a.prix.toLocaleString('fr-FR') + ' FCFA'));
   return c;
 }
-function ouvrir(a) {
+let annonceOuverte = null;
+function signaler() {
+  const raison = (prompt('Pourquoi signalez-vous cette annonce ? (arnaque, objet volé, fausse information…)') || '').trim();
+  if (!raison) return;
+  db.collection('signalements').add({
+    annonce: annonceOuverte.id,
+    titre: annonceOuverte.titre,
+    raison: raison.slice(0, 300),
+    uid: auth.currentUser.uid,
+    date: Date.now()
+  }).then(() => alert('Merci, votre signalement a été envoyé.'))
+    .catch(e => alert('Échec : ' + (e.code || e.message)));
+}
+function ouvrir(a, id) {
+  annonceOuverte = { id: id, titre: a.titre };
   $('photosDetail').replaceChildren(...(a.photos || []).map(image));
   $('titreDetail').textContent = a.titre;
   $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
@@ -210,7 +225,7 @@ function liste(type) {
   aller('liste');
   charger('type', type, $('cartes'), d => {
     const c = carte(d.data());
-    c.onclick = () => ouvrir(d.data());
+    c.onclick = () => ouvrir(d.data(), d.id);
     return c;
   });
 }
