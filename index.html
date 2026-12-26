@@ -107,7 +107,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <section id="profilPage">
-<h1>Mon profil</h1>
+<h1 id="titreProfil">Mon profil</h1>
 <div id="avatar" style="width:110px;height:110px;border-radius:50%;background:#D5E4DD center/cover;align-self:center;display:flex;align-items:center;justify-content:center;font-size:54px"></div>
 <label>Photo de profil<input id="pPhoto" type="file" accept="image/*" style="height:auto;padding:12px"></label>
 <div id="cadre" hidden>
@@ -123,6 +123,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <label>À propos de moi<input id="pBio" maxlength="200"></label>
 <button onclick="enregistrerProfil()">Enregistrer</button>
 <p id="pRetour" style="margin:0"></p>
+<button id="passer" class="clair" onclick="finirInscription()" hidden>Passer cette étape</button>
 <small>Ces informations ne sont visibles que par vous pour le moment.</small>
 </section>
 
@@ -340,13 +341,15 @@ function creer() {
   const i = identifiants();
   if (!i) return;
   nouveau = { nom: nom, role: document.querySelector('[name=role]:checked').value };
+  inscription = true;
   auth.createUserWithEmailAndPassword(...i)
     .then(r => db.collection('users').doc(r.user.uid).set(nouveau))
-    .then(() => montrerProfil(nouveau))
-    .catch(erreur);
+    .then(() => { montrerProfil(nouveau); ouvrirProfil(); })
+    .catch(e => { inscription = false; erreur(e); if (auth.currentUser) aller('accueil'); });
 }
 function connecter() {
   nouveau = null;
+  inscription = false;
   const i = identifiants();
   if (i) auth.signInWithEmailAndPassword(...i).catch(erreur);
 }
@@ -355,7 +358,14 @@ function avatar(boite, p) {
   boite.textContent = p.photo ? '' : (p.icone || '👤');
 }
 let profilActuel = null;
+let inscription = false;
+function finirInscription() {
+  inscription = false;
+  aller('accueil');
+}
 function ouvrirProfil() {
+  $('titreProfil').textContent = inscription ? 'Étape 2 sur 2 : votre profil' : 'Mon profil';
+  $('passer').hidden = !inscription;
   const p = profilActuel || {};
   ['Nom', 'Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => $('p' + c).value = p[c.toLowerCase()] || '');
   $('pIcone').value = p.icone || '👤';
@@ -382,6 +392,7 @@ function enregistrerProfil() {
       $('cadre').hidden = true;
       $('avatar').hidden = false;
       $('pRetour').textContent = 'Profil enregistré ✅';
+      if (inscription) finirInscription();
     });
   }).catch(e => $('pRetour').textContent = 'Échec : ' + (e.code || e.message));
 }
@@ -439,6 +450,7 @@ auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
   if (!u) { montrerProfil(null); aller('inscription'); return; }
   $('mdp').value = '';
+  if (inscription) return;
   aller('accueil');
   db.collection('users').doc(u.uid).get().then(d => montrerProfil(d.data() || nouveau)).catch(erreur);
 });
