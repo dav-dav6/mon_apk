@@ -20,6 +20,13 @@ button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color
 .jaune{background:#F2B705;color:#14231F}
 img{width:100%;border-radius:14px;object-fit:cover}
 [hidden]{display:none!important}
+nav button.actif{background:#0B5D4B;color:#fff}
+section.on{animation:entree .28s ease-out}
+@keyframes entree{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+button,.btn{transition:transform .12s,background-color .2s}
+button:active,.btn:active{transform:scale(.97)}
+body{overflow-x:hidden}
+@media (prefers-reduced-motion:reduce){section.on{animation:none}button,.btn{transition:none}}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grille button{min-height:100px;font-size:18px}
 .carte{background:#fff;border-radius:14px;padding:14px}
@@ -153,6 +160,12 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <script>
 const $ = id => document.getElementById(id);
 function aller(id) {
+  const onglet = id === 'discussion' ? 'discussion' : ['parametres', 'profilPage', 'mes'].includes(id) ? 'parametres' : 'accueil';
+  document.querySelectorAll('#menu button').forEach(b => {
+    const actif = b.getAttribute('onclick').includes("'" + onglet + "'");
+    b.classList.toggle('actif', actif);
+    if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
   $('menu').style.display = id === 'inscription' ? 'none' : 'flex';
   window.scrollTo(0, 0);
