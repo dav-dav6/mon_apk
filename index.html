@@ -48,12 +48,12 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <section id="accueil">
 <h1>Trouvez votre place à Lomé</h1>
 <div class="grille">
-<button onclick="liste('Maisons')">Maisons</button>
-<button class="jaune" onclick="liste('Chambres')">Chambres</button>
-<button class="clair" onclick="liste('Hôtels')">Hôtels</button>
-<button class="clair" onclick="liste('Restaurants')">Restaurants</button>
-<button onclick="liste('Terrains')">Terrains</button>
-<button class="jaune" onclick="liste('Appartements meublés')">Appartements meublés</button>
+<button onclick="liste('Maisons')">Maisons<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Villas et maisons à louer</small></button>
+<button class="jaune" onclick="liste('Chambres')">Chambres<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Chambres et studios</small></button>
+<button class="clair" onclick="liste('Hôtels')">Hôtels<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Chambres d’hôtel</small></button>
+<button class="clair" onclick="liste('Restaurants')">Restaurants<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Où bien manger</small></button>
+<button onclick="liste('Terrains')">Terrains<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Parcelles disponibles</small></button>
+<button class="jaune" onclick="liste('Appartements meublés')">Appartements meublés<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Prêts à habiter</small></button>
 </div>
 </section>
 
@@ -78,6 +78,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <input id="aTitre" maxlength="80" placeholder="Titre (ex. Chambre salon)">
 <select id="aType"><option>Maisons</option><option>Chambres</option><option>Hôtels</option><option>Restaurants</option><option>Terrains</option><option>Appartements meublés</option></select>
 <input id="aQuartier" maxlength="60" placeholder="Quartier (ex. Adidogomé)">
+<textarea id="aDesc" maxlength="500" rows="4" placeholder="Description (pièces, eau, électricité, conditions…)" style="width:100%;border:1px solid #B9C8C2;border-radius:14px;padding:14px;font:16px sans-serif"></textarea>
 <input id="aPrix" type="number" min="0" placeholder="Prix en FCFA">
 <input id="aWa" type="tel" placeholder="Numéro WhatsApp (8 chiffres)">
 <input id="aTiktok" type="url" placeholder="Lien TikTok (facultatif)">
@@ -174,7 +175,8 @@ function ouvrir(a) {
   $('photosDetail').replaceChildren(...(a.photos || []).map(image));
   $('titreDetail').textContent = a.titre;
   $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
-  $('infoDetail').textContent = a.type + ' · ' + a.quartier;
+  $('infoDetail').style.whiteSpace = 'pre-line';
+  $('infoDetail').textContent = a.type + ' · ' + a.quartier + (a.description ? '\n\n' + a.description : '');
   $('wa').href = 'https://wa.me/228' + a.whatsapp + '?text=' + encodeURIComponent('Bonjour, je suis intéressé par : ' + a.titre);
   $('carteLien').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.quartier + ', Lomé, Togo');
   const t = (a.tiktok || '').startsWith('https://');
@@ -218,6 +220,7 @@ function publier() {
     titre: $('aTitre').value.trim(),
     type: $('aType').value,
     quartier: $('aQuartier').value.trim(),
+    description: $('aDesc').value.trim(),
     prix: Number($('aPrix').value),
     whatsapp: $('aWa').value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, ''),
     tiktok: $('aTiktok').value.trim(),
@@ -236,7 +239,7 @@ function publier() {
     if (photos.join('').length > 900000) throw new Error('photos trop lourdes, choisissez-en moins');
     return db.collection('annonces').add(a);
   }).then(() => {
-    ['aTitre', 'aQuartier', 'aPrix', 'aWa', 'aTiktok', 'aPhotos'].forEach(i => $(i).value = '');
+    ['aTitre', 'aDesc', 'aQuartier', 'aPrix', 'aWa', 'aTiktok', 'aPhotos'].forEach(i => $(i).value = '');
     $('retour').textContent = '';
     mesAnnonces();
   }).catch(e => $('retour').textContent = 'Échec : ' + (e.code || e.message))
