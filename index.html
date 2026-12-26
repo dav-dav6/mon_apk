@@ -15,6 +15,7 @@ select,input{width:100%;height:50px;border:1px solid #B9C8C2;border-radius:14px;
 button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color:#fff;font:bold 16px sans-serif;text-align:center;padding:15px;text-decoration:none}
 .clair{background:#fff;color:#14231F}
 .jaune{background:#F2B705;color:#14231F}
+img{width:100%;border-radius:14px;object-fit:cover}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grille button{min-height:100px;font-size:18px}
 .carte{background:#fff;border-radius:14px;padding:14px}
@@ -57,6 +58,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <section id="detail">
+<div id="photosDetail" style="display:flex;flex-direction:column;gap:10px"></div>
 <h1 id="titreDetail" style="margin:0"></h1>
 <strong id="prixDetail"></strong>
 <div class="carte" id="infoDetail"></div>
@@ -73,6 +75,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <input id="aPrix" type="number" min="0" placeholder="Prix en FCFA">
 <input id="aWa" type="tel" placeholder="Numéro WhatsApp (8 chiffres)">
 <input id="aTiktok" type="url" placeholder="Lien TikTok (facultatif)">
+<label>Photos (3 maximum)<input id="aPhotos" type="file" accept="image/*" multiple style="height:auto;padding:12px"></label>
 <button id="btnPublier" onclick="publier()">Publier</button>
 <p id="retour" style="margin:0;color:#A32D2D"></p>
 </section>
@@ -127,14 +130,42 @@ function texte(balise, contenu) {
   e.textContent = contenu;
   return e;
 }
+function image(source) {
+  const i = document.createElement('img');
+  i.src = source;
+  i.alt = 'Photo de l’annonce';
+  return i;
+}
+function reduire(fichier) {
+  return new Promise((ok, non) => {
+    const i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, 900 / Math.max(i.width, i.height));
+      const c = document.createElement('canvas');
+      c.width = i.width * k;
+      c.height = i.height * k;
+      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(i.src);
+      ok(c.toDataURL('image/jpeg', 0.6));
+    };
+    i.onerror = () => non(new Error('photo illisible'));
+    i.src = URL.createObjectURL(fichier);
+  });
+}
 function carte(a) {
   const c = texte('div', '');
   c.className = 'carte';
   c.style.marginBottom = '12px';
+  if (a.photos && a.photos.length) {
+    const i = image(a.photos[0]);
+    i.style.height = '170px';
+    c.append(i);
+  }
   c.append(texte('strong', a.titre), texte('div', a.quartier + ' · ' + a.prix.toLocaleString('fr-FR') + ' FCFA'));
   return c;
 }
 function ouvrir(a) {
+  $('photosDetail').replaceChildren(...(a.photos || []).map(image));
   $('titreDetail').textContent = a.titre;
   $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
   $('infoDetail').textContent = a.type + ' · ' + a.quartier;
@@ -193,8 +224,13 @@ function publier() {
   }
   $('btnPublier').disabled = true;
   $('retour').textContent = 'Publication…';
-  db.collection('annonces').add(a).then(() => {
-    ['aTitre', 'aQuartier', 'aPrix', 'aWa', 'aTiktok'].forEach(i => $(i).value = '');
+  const fichiers = [...$('aPhotos').files].slice(0, 3);
+  Promise.all(fichiers.map(reduire)).then(photos => {
+    a.photos = photos;
+    if (photos.join('').length > 900000) throw new Error('photos trop lourdes, choisissez-en moins');
+    return db.collection('annonces').add(a);
+  }).then(() => {
+    ['aTitre', 'aQuartier', 'aPrix', 'aWa', 'aTiktok', 'aPhotos'].forEach(i => $(i).value = '');
     $('retour').textContent = '';
     mesAnnonces();
   }).catch(e => $('retour').textContent = 'Échec : ' + (e.code || e.message))
