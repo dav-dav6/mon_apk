@@ -19,6 +19,7 @@ button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color
 .clair{background:#fff;color:#14231F}
 .jaune{background:#F2B705;color:#14231F}
 img{width:100%;border-radius:14px;object-fit:cover}
+[hidden]{display:none!important}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grille button{min-height:100px;font-size:18px}
 .carte{background:#fff;border-radius:14px;padding:14px}
@@ -109,6 +110,11 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <h1>Mon profil</h1>
 <div id="avatar" style="width:110px;height:110px;border-radius:50%;background:#D5E4DD center/cover;align-self:center;display:flex;align-items:center;justify-content:center;font-size:54px"></div>
 <label>Photo de profil<input id="pPhoto" type="file" accept="image/*" style="height:auto;padding:12px"></label>
+<div id="cadre" hidden>
+<p style="margin:0 0 8px">Glissez la photo pour la placer, puis réglez le zoom.</p>
+<canvas id="toile" width="400" height="400" style="display:block;margin:auto;width:100%;max-width:280px;border-radius:50%;touch-action:none;background:#D5E4DD"></canvas>
+<input id="zoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom" style="padding:0;border:0;background:none">
+</div>
 <label>Icône (si pas de photo)<select id="pIcone"><option>👤</option><option>👩</option><option>👨</option><option>🏠</option><option>🏢</option><option>🔑</option><option>⭐</option></select></label>
 <label>Nom complet<input id="pNom" maxlength="80"></label>
 <label>Ville<input id="pVille" maxlength="60"></label>
@@ -354,6 +360,9 @@ function ouvrirProfil() {
   ['Nom', 'Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => $('p' + c).value = p[c.toLowerCase()] || '');
   $('pIcone').value = p.icone || '👤';
   $('pPhoto').value = '';
+  imageRecadree = null;
+  $('cadre').hidden = true;
+  $('avatar').hidden = false;
   $('pRetour').textContent = '';
   avatar($('avatar'), p);
   aller('profilPage');
@@ -362,17 +371,59 @@ function enregistrerProfil() {
   const nom = $('pNom').value.trim();
   if (!nom || !profilActuel) { $('pRetour').textContent = 'Entrez votre nom.'; return; }
   $('pRetour').textContent = 'Enregistrement…';
-  const f = $('pPhoto').files[0];
-  (f ? reduire(f) : Promise.resolve(profilActuel.photo || '')).then(photo => {
+  Promise.resolve(imageRecadree ? $('toile').toDataURL('image/jpeg', 0.7) : profilActuel.photo || '').then(photo => {
     const p = Object.assign({}, profilActuel, { nom: nom, photo: photo, icone: $('pIcone').value });
     ['Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => p[c.toLowerCase()] = $('p' + c).value.trim());
     return db.collection('users').doc(auth.currentUser.uid).set(p, { merge: true }).then(() => {
       montrerProfil(p);
       avatar($('avatar'), p);
+      imageRecadree = null;
+      $('pPhoto').value = '';
+      $('cadre').hidden = true;
+      $('avatar').hidden = false;
       $('pRetour').textContent = 'Profil enregistré ✅';
     });
   }).catch(e => $('pRetour').textContent = 'Échec : ' + (e.code || e.message));
 }
+let imageRecadree = null, decalX = 0, decalY = 0, dernier = null;
+function dessiner() {
+  if (!imageRecadree) return;
+  const i = imageRecadree;
+  const k = 400 / Math.min(i.width, i.height) * Number($('zoom').value);
+  const l = i.width * k, h = i.height * k;
+  decalX = Math.max(-(l - 400) / 2, Math.min((l - 400) / 2, decalX));
+  decalY = Math.max(-(h - 400) / 2, Math.min((h - 400) / 2, decalY));
+  const c = $('toile').getContext('2d');
+  c.clearRect(0, 0, 400, 400);
+  c.drawImage(i, (400 - l) / 2 + decalX, (400 - h) / 2 + decalY, l, h);
+}
+$('pPhoto').onchange = () => {
+  const f = $('pPhoto').files[0];
+  if (!f) return;
+  const i = new Image();
+  i.onload = () => {
+    URL.revokeObjectURL(i.src);
+    imageRecadree = i;
+    decalX = decalY = 0;
+    $('zoom').value = 1;
+    $('cadre').hidden = false;
+    $('avatar').hidden = true;
+    dessiner();
+  };
+  i.onerror = () => $('pRetour').textContent = 'Photo illisible.';
+  i.src = URL.createObjectURL(f);
+};
+$('zoom').oninput = dessiner;
+$('toile').onpointerdown = e => { dernier = e; $('toile').setPointerCapture(e.pointerId); };
+$('toile').onpointerup = $('toile').onpointercancel = () => dernier = null;
+$('toile').onpointermove = e => {
+  if (!dernier) return;
+  const k = 400 / $('toile').clientWidth;
+  decalX += (e.clientX - dernier.clientX) * k;
+  decalY += (e.clientY - dernier.clientY) * k;
+  dernier = e;
+  dessiner();
+};
 function montrerProfil(p) {
   profilActuel = p || null;
   $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
