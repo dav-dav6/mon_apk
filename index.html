@@ -39,16 +39,28 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </head>
 <body>
 
-<section id="inscription" class="on">
+<section id="connexion" class="on">
+<h1>Se connecter</h1>
+<div class="carte" id="memo" hidden><span id="memoTexte"></span></div>
+<input id="cTel" type="tel" autocomplete="username" placeholder="Numéro (8 chiffres)">
+<div style="position:relative"><input id="cMdp" type="password" autocomplete="current-password" placeholder="Mot de passe" style="padding-right:56px"><button type="button" aria-label="Voir le mot de passe" onclick="voirMdp(this)" style="position:absolute;right:2px;top:0;width:50px;height:50px;min-height:0;padding:0;background:none;color:#14231F;font-size:22px">👁️</button></div>
+<button onclick="connecter()">Se connecter</button>
+<p id="cErreur" style="color:#A32D2D;margin:0"></p>
+<button class="clair" id="autre" onclick="autreCompte()" hidden>Utiliser un autre compte</button>
+<button class="clair" onclick="aller('inscription')">Créer un compte</button>
+</section>
+
+<section id="inscription">
 <h1>Créer un compte</h1>
 <label><input type="radio" name="role" value="client" checked style="width:auto;height:auto"> Client</label>
 <label><input type="radio" name="role" value="annonceur" style="width:auto;height:auto"> Annonceur</label>
 <label><input type="radio" name="role" value="agence" style="width:auto;height:auto"> Agence immobilière</label>
 <input id="nom" placeholder="Nom complet (pour créer un compte)">
 <input id="tel" type="tel" placeholder="Numéro (8 chiffres)">
-<div style="position:relative"><input id="mdp" style="padding-right:56px" type="password" placeholder="Mot de passe (6 caractères minimum)"><button type="button" id="oeil" aria-label="Voir le mot de passe" onclick="voirMdp()" style="position:absolute;right:2px;top:0;width:50px;height:50px;min-height:0;padding:0;background:none;color:#14231F;font-size:22px">👁️</button></div>
+<div style="position:relative"><input id="mdp" type="password" oninput="verifier()" autocomplete="new-password" placeholder="Mot de passe" style="padding-right:56px"><button type="button" aria-label="Voir le mot de passe" onclick="voirMdp(this)" style="position:absolute;right:2px;top:0;width:50px;height:50px;min-height:0;padding:0;background:none;color:#14231F;font-size:22px">👁️</button></div>
+<div id="regles" style="font-size:14px;line-height:1.6"></div>
 <button onclick="creer()">Créer mon compte</button>
-<button class="clair" onclick="connecter()">J’ai déjà un compte : me connecter</button>
+<button class="clair" onclick="aller('connexion')">J’ai déjà un compte : me connecter</button>
 <p id="erreur" style="color:#A32D2D;margin:0"></p>
 <small>Version d’essai : merci de signaler tout problème.</small>
 </section>
@@ -173,7 +185,7 @@ function aller(id) {
     if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
-  $('menu').style.display = id === 'inscription' ? 'none' : 'flex';
+  $('menu').style.display = ['inscription', 'connexion'].includes(id) ? 'none' : 'flex';
   window.scrollTo(0, 0);
 }
 function texte(balise, contenu) {
@@ -387,40 +399,84 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db = firebase.firestore();
 let nouveau = null;
-function voirMdp() {
-  const cache = $('mdp').type === 'password';
-  $('mdp').type = cache ? 'text' : 'password';
-  $('oeil').textContent = cache ? '🙈' : '👁️';
-  $('oeil').setAttribute('aria-label', cache ? 'Masquer le mot de passe' : 'Voir le mot de passe');
+function voirMdp(b) {
+  const champ = b.previousElementSibling, cache = champ.type === 'password';
+  champ.type = cache ? 'text' : 'password';
+  b.textContent = cache ? '🙈' : '👁️';
+  b.setAttribute('aria-label', cache ? 'Masquer le mot de passe' : 'Voir le mot de passe');
 }
-function identifiants() {
-  const tel = $('tel').value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, '');
-  const mdp = $('mdp').value;
-  if (tel.length !== 8 || mdp.length < 6) {
-    $('erreur').textContent = 'Entrez un numéro à 8 chiffres et un mot de passe d’au moins 6 caractères.';
+const exigences = [
+  ['8 caractères au minimum', m => m.length >= 8],
+  ['1 majuscule', m => /\p{Lu}/u.test(m)],
+  ['1 minuscule', m => /\p{Ll}/u.test(m)],
+  ['1 chiffre', m => /\d/.test(m)],
+  ['1 symbole (ex. ! @ # ?)', m => /[^\p{L}\d\s]/u.test(m)]
+];
+function verifier() {
+  const m = $('mdp').value;
+  $('regles').replaceChildren(...exigences.map(([nom, ok]) => {
+    const l = document.createElement('div');
+    l.textContent = (ok(m) ? '✅ ' : '▫️ ') + nom;
+    return l;
+  }));
+  return exigences.every(([, ok]) => ok(m));
+}
+verifier();
+function memoire() {
+  try { return localStorage.getItem('tel') || ''; } catch (e) { return ''; }
+}
+function retenir(tel) {
+  try { localStorage.setItem('tel', tel); } catch (e) {}
+}
+function preparerConnexion() {
+  const t = memoire();
+  $('memo').hidden = $('autre').hidden = !t;
+  $('cTel').hidden = !!t;
+  $('cTel').value = t;
+  $('memoTexte').textContent = t ? 'Compte enregistré : •••• ' + t.slice(-4) : '';
+  $('cMdp').value = '';
+}
+function autreCompte() {
+  try { localStorage.removeItem('tel'); } catch (e) {}
+  preparerConnexion();
+}
+function identifiants(champTel, champMdp, zone) {
+  const tel = $(champTel).value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, '');
+  const mdp = $(champMdp).value;
+  if (tel.length !== 8 || !mdp) {
+    $(zone).textContent = 'Entrez un numéro à 8 chiffres et votre mot de passe.';
     return null;
   }
-  $('erreur').textContent = 'Patientez…';
+  $(zone).textContent = 'Patientez…';
   return [tel + '@mon-apk.example', mdp];
 }
-function erreur(e) { $('erreur').textContent = 'Échec : ' + (e.code || e.message); }
+function erreur(e, zone) {
+  const faux = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(e.code);
+  $(zone || 'erreur').textContent = faux ? 'Numéro ou mot de passe incorrect.'
+    : e.code === 'auth/email-already-in-use' ? 'Ce numéro a déjà un compte. Connectez-vous.'
+    : e.code === 'auth/too-many-requests' ? 'Trop d’essais. Patientez quelques minutes.'
+    : 'Échec : ' + (e.code || e.message);
+}
 function creer() {
   const nom = $('nom').value.trim();
   if (!nom) { $('erreur').textContent = 'Entrez votre nom.'; return; }
-  const i = identifiants();
+  if (!verifier()) { $('erreur').textContent = 'Le mot de passe ne respecte pas toutes les règles.'; return; }
+  const i = identifiants('tel', 'mdp', 'erreur');
   if (!i) return;
   nouveau = { nom: nom, role: document.querySelector('[name=role]:checked').value };
   inscription = true;
   auth.createUserWithEmailAndPassword(...i)
-    .then(r => db.collection('users').doc(r.user.uid).set(nouveau))
+    .then(r => { retenir(i[0].split('@')[0]); return db.collection('users').doc(r.user.uid).set(nouveau); })
     .then(() => { montrerProfil(nouveau); ouvrirProfil(); })
     .catch(e => { inscription = false; erreur(e); if (auth.currentUser) aller('accueil'); });
 }
 function connecter() {
   nouveau = null;
   inscription = false;
-  const i = identifiants();
-  if (i) auth.signInWithEmailAndPassword(...i).catch(erreur);
+  const i = identifiants('cTel', 'cMdp', 'cErreur');
+  if (i) auth.signInWithEmailAndPassword(...i)
+    .then(() => retenir(i[0].split('@')[0]))
+    .catch(e => erreur(e, 'cErreur'));
 }
 function avatar(boite, p) {
   boite.style.backgroundImage = p.photo ? 'url("' + p.photo + '")' : 'none';
@@ -517,8 +573,10 @@ function montrerProfil(p) {
 }
 auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
-  if (!u) { montrerProfil(null); aller('inscription'); return; }
-  $('mdp').value = '';
+  $('cErreur').textContent = '';
+  if (!u) { montrerProfil(null); preparerConnexion(); aller('connexion'); return; }
+  $('mdp').value = $('cMdp').value = '';
+  verifier();
   if (inscription) return;
   aller('accueil');
   db.collection('users').doc(u.uid).get().then(d => montrerProfil(d.data() || nouveau)).catch(erreur);
