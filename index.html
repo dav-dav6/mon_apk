@@ -45,9 +45,21 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <input id="cTel" type="tel" autocomplete="username" placeholder="Numéro (8 chiffres)">
 <div style="position:relative"><input id="cMdp" type="password" autocomplete="current-password" placeholder="Mot de passe" style="padding-right:56px"><button type="button" aria-label="Voir le mot de passe" onclick="voirMdp(this)" style="position:absolute;right:2px;top:0;width:50px;height:50px;min-height:0;padding:0;background:none;color:#14231F;font-size:22px">👁️</button></div>
 <button onclick="connecter()">Se connecter</button>
+<button class="clair" style="border:1px solid #B9C8C2" onclick="avecGoogle()"><b style="color:#4285F4">G</b> Continuer avec Google</button>
 <p id="cErreur" style="color:#A32D2D;margin:0"></p>
 <button class="clair" id="autre" onclick="autreCompte()" hidden>Utiliser un autre compte</button>
 <button class="clair" onclick="aller('inscription')">Créer un compte</button>
+</section>
+
+<section id="choix">
+<h1>Votre type de compte</h1>
+<label><input type="radio" name="roleG" value="client" checked style="width:auto;height:auto"> Client</label>
+<label><input type="radio" name="roleG" value="annonceur"  style="width:auto;height:auto"> Annonceur</label>
+<label><input type="radio" name="roleG" value="agence"  style="width:auto;height:auto"> Agence immobilière</label>
+<input id="gNom" maxlength="80" placeholder="Nom complet">
+<button onclick="choisirType()">Continuer</button>
+<p id="gErreur" style="color:#A32D2D;margin:0"></p>
+<button class="clair" onclick="auth.signOut()">Annuler</button>
 </section>
 
 <section id="inscription">
@@ -185,7 +197,7 @@ function aller(id) {
     if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
-  $('menu').style.display = ['inscription', 'connexion'].includes(id) ? 'none' : 'flex';
+  $('menu').style.display = ['inscription', 'connexion', 'choix'].includes(id) ? 'none' : 'flex';
   window.scrollTo(0, 0);
 }
 function texte(balise, contenu) {
@@ -470,6 +482,30 @@ function creer() {
     .then(() => { montrerProfil(nouveau); ouvrirProfil(); })
     .catch(e => { inscription = false; erreur(e); if (auth.currentUser) aller('accueil'); });
 }
+function avecGoogle() {
+  nouveau = null;
+  inscription = false;
+  $('cErreur').textContent = 'Ouverture de Google…';
+  const fournisseur = new firebase.auth.GoogleAuthProvider();
+  fournisseur.setCustomParameters({ prompt: 'select_account' });
+  auth.signInWithPopup(fournisseur).catch(e => {
+    $('cErreur').textContent = e.code === 'auth/unauthorized-domain' ? 'Ce site n’est pas encore autorisé dans Firebase.'
+      : e.code === 'auth/popup-blocked' ? 'La fenêtre Google a été bloquée. Autorisez les fenêtres pop-up.'
+      : e.code === 'auth/popup-closed-by-user' ? 'Connexion annulée.'
+      : 'Échec : ' + (e.code || e.message);
+  });
+}
+function choisirType() {
+  const nom = $('gNom').value.trim();
+  if (!nom) { $('gErreur').textContent = 'Entrez votre nom.'; return; }
+  const p = { nom: nom, role: document.querySelector('[name=roleG]:checked').value };
+  $('gErreur').textContent = 'Patientez…';
+  db.collection('users').doc(auth.currentUser.uid).set(p).then(() => {
+    inscription = true;
+    montrerProfil(p);
+    ouvrirProfil();
+  }).catch(e => $('gErreur').textContent = 'Échec : ' + (e.code || e.message));
+}
 function connecter() {
   nouveau = null;
   inscription = false;
@@ -578,8 +614,18 @@ auth.onAuthStateChanged(u => {
   $('mdp').value = $('cMdp').value = '';
   verifier();
   if (inscription) return;
-  aller('accueil');
-  db.collection('users').doc(u.uid).get().then(d => montrerProfil(d.data() || nouveau)).catch(erreur);
+  const google = u.providerData.some(p => p.providerId === 'google.com');
+  if (!google) aller('accueil');
+  db.collection('users').doc(u.uid).get().then(d => {
+    if (google && !d.exists) {
+      $('gNom').value = u.displayName || '';
+      $('gErreur').textContent = '';
+      aller('choix');
+      return;
+    }
+    montrerProfil(d.data() || nouveau);
+    if (google) aller('accueil');
+  }).catch(e => { $('cErreur').textContent = 'Échec : ' + (e.code || e.message); });
 });
 </script>
 </body>
