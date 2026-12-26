@@ -54,12 +54,14 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <button class="clair" onclick="liste('Restaurants')">Restaurants<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Où bien manger</small></button>
 <button onclick="liste('Terrains')">Terrains<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Parcelles disponibles</small></button>
 <button class="jaune" onclick="liste('Appartements meublés')">Appartements meublés<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Prêts à habiter</small></button>
+<button class="clair" onclick="liste('Occasion')" style="grid-column:1/-1">Occasion<small style="display:block;margin-top:6px;font-size:13px;font-weight:normal">Achetez et vendez des articles d’occasion</small></button>
 </div>
 </section>
 
 <section id="liste">
 <h1 id="titreListe"></h1>
-<input placeholder="Chercher un quartier" oninput="filtrer(this.value)" id="recherche">
+<input placeholder="Chercher un titre ou un quartier" oninput="filtrer(this.value)" id="recherche">
+<button id="btnVendre" onclick="nouvelle('Occasion')" hidden>Vendre un article</button>
 <div id="cartes"></div>
 </section>
 
@@ -75,8 +77,8 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 
 <section id="publier">
 <h1>Publier une annonce</h1>
-<input id="aTitre" maxlength="80" placeholder="Titre (ex. Chambre salon)">
-<select id="aType"><option>Maisons</option><option>Chambres</option><option>Hôtels</option><option>Restaurants</option><option>Terrains</option><option>Appartements meublés</option></select>
+<input id="aTitre" maxlength="80" placeholder="Titre (ex. Chambre salon, Frigo d’occasion)">
+<select id="aType"><option>Maisons</option><option>Chambres</option><option>Hôtels</option><option>Restaurants</option><option>Terrains</option><option>Appartements meublés</option><option>Occasion</option></select>
 <input id="aQuartier" maxlength="60" placeholder="Quartier (ex. Adidogomé)">
 <textarea id="aDesc" maxlength="500" rows="4" placeholder="Description (pièces, eau, électricité, conditions…)" style="width:100%;border:1px solid #B9C8C2;border-radius:14px;padding:14px;font:16px sans-serif"></textarea>
 <input id="aPrix" type="number" min="0" placeholder="Prix en FCFA">
@@ -89,7 +91,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 
 <section id="mes">
 <h1>Mes annonces</h1>
-<button onclick="aller('publier')">Publier une annonce</button>
+<button onclick="nouvelle()">Publier une annonce</button>
 <div id="mesCartes"></div>
 </section>
 
@@ -106,7 +108,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <h1>Paramètres</h1>
 <div class="carte" id="profil"></div>
 <button class="clair" onclick="bientot()">Mon profil</button>
-<button class="clair" id="btnMes" onclick="mesAnnonces()" hidden>Mes annonces</button>
+<button class="clair" id="btnMes" onclick="mesAnnonces()">Mes annonces</button>
 <button class="clair" onclick="bientot()">Notifications</button>
 <button class="clair" onclick="bientot()">Langue : français</button>
 <button class="clair" onclick="bientot()">Mot de passe</button>
@@ -176,7 +178,7 @@ function ouvrir(a) {
   $('titreDetail').textContent = a.titre;
   $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
   $('infoDetail').style.whiteSpace = 'pre-line';
-  $('infoDetail').textContent = a.type + ' · ' + a.quartier + (a.description ? '\n\n' + a.description : '');
+  $('infoDetail').textContent = a.type + ' · ' + a.quartier + (a.description ? '\n\n' + a.description : '') + (a.type === 'Occasion' ? '\n\nConseil : voyez l’article avant de payer.' : '');
   $('wa').href = 'https://wa.me/228' + a.whatsapp + '?text=' + encodeURIComponent('Bonjour, je suis intéressé par : ' + a.titre);
   $('carteLien').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.quartier + ', Lomé, Togo');
   const t = (a.tiktok || '').startsWith('https://');
@@ -192,9 +194,18 @@ function charger(champ, valeur, boite, afficher) {
   }).catch(e => boite.textContent = 'Échec : ' + (e.code || e.message));
 }
 let typeAffiche = '';
+let role = '';
+function nouvelle(type) {
+  const pro = ['annonceur', 'agence'].includes(role);
+  [...$('aType').options].forEach(o => o.disabled = !pro && o.text !== 'Occasion');
+  $('aType').value = type || (pro ? 'Maisons' : 'Occasion');
+  $('retour').textContent = '';
+  aller('publier');
+}
 function liste(type) {
   typeAffiche = type;
   $('titreListe').textContent = type;
+  $('btnVendre').hidden = type !== 'Occasion';
   $('recherche').value = '';
   aller('liste');
   charger('type', type, $('cartes'), d => {
@@ -305,7 +316,7 @@ function connecter() {
 }
 function montrerProfil(p) {
   $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
-  $('btnMes').hidden = !p || !['annonceur', 'agence'].includes(p.role);
+  role = p ? p.role : '';
 }
 auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
