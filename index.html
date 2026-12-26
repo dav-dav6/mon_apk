@@ -105,10 +105,25 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <button onclick="envoyer()">Envoyer</button>
 </section>
 
+<section id="profilPage">
+<h1>Mon profil</h1>
+<div id="avatar" style="width:110px;height:110px;border-radius:50%;background:#D5E4DD center/cover;align-self:center;display:flex;align-items:center;justify-content:center;font-size:54px"></div>
+<label>Photo de profil<input id="pPhoto" type="file" accept="image/*" style="height:auto;padding:12px"></label>
+<label>Icône (si pas de photo)<select id="pIcone"><option>👤</option><option>👩</option><option>👨</option><option>🏠</option><option>🏢</option><option>🔑</option><option>⭐</option></select></label>
+<label>Nom complet<input id="pNom" maxlength="80"></label>
+<label>Ville<input id="pVille" maxlength="60"></label>
+<label>Quartier<input id="pQuartier" maxlength="60"></label>
+<label>Numéro WhatsApp<input id="pWa" type="tel" maxlength="15"></label>
+<label>À propos de moi<input id="pBio" maxlength="200"></label>
+<button onclick="enregistrerProfil()">Enregistrer</button>
+<p id="pRetour" style="margin:0"></p>
+<small>Ces informations ne sont visibles que par vous pour le moment.</small>
+</section>
+
 <section id="parametres">
 <h1>Paramètres</h1>
 <div class="carte" id="profil"></div>
-<button class="clair" onclick="bientot()">Mon profil</button>
+<button class="clair" onclick="ouvrirProfil()">👤 Mon profil</button>
 <button class="clair" id="btnMes" onclick="mesAnnonces()">Mes annonces</button>
 <button class="clair" onclick="bientot()">Notifications</button>
 <button class="clair" onclick="bientot()">Langue : français</button>
@@ -120,9 +135,9 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <nav id="menu">
-<button onclick="aller('accueil')">Accueil</button>
-<button onclick="aller('discussion')">Discussion</button>
-<button onclick="aller('parametres')">Paramètres</button>
+<button onclick="aller('accueil')">🏠 Accueil</button>
+<button onclick="aller('discussion')">💬 Discussion</button>
+<button onclick="aller('parametres')">⚙️ Paramètres</button>
 </nav>
 
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
@@ -329,8 +344,44 @@ function connecter() {
   const i = identifiants();
   if (i) auth.signInWithEmailAndPassword(...i).catch(erreur);
 }
+function avatar(boite, p) {
+  boite.style.backgroundImage = p.photo ? 'url("' + p.photo + '")' : 'none';
+  boite.textContent = p.photo ? '' : (p.icone || '👤');
+}
+let profilActuel = null;
+function ouvrirProfil() {
+  const p = profilActuel || {};
+  ['Nom', 'Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => $('p' + c).value = p[c.toLowerCase()] || '');
+  $('pIcone').value = p.icone || '👤';
+  $('pPhoto').value = '';
+  $('pRetour').textContent = '';
+  avatar($('avatar'), p);
+  aller('profilPage');
+}
+function enregistrerProfil() {
+  const nom = $('pNom').value.trim();
+  if (!nom || !profilActuel) { $('pRetour').textContent = 'Entrez votre nom.'; return; }
+  $('pRetour').textContent = 'Enregistrement…';
+  const f = $('pPhoto').files[0];
+  (f ? reduire(f) : Promise.resolve(profilActuel.photo || '')).then(photo => {
+    const p = Object.assign({}, profilActuel, { nom: nom, photo: photo, icone: $('pIcone').value });
+    ['Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => p[c.toLowerCase()] = $('p' + c).value.trim());
+    return db.collection('users').doc(auth.currentUser.uid).set(p, { merge: true }).then(() => {
+      montrerProfil(p);
+      avatar($('avatar'), p);
+      $('pRetour').textContent = 'Profil enregistré ✅';
+    });
+  }).catch(e => $('pRetour').textContent = 'Échec : ' + (e.code || e.message));
+}
 function montrerProfil(p) {
+  profilActuel = p || null;
   $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
+  if (p) {
+    const a = document.createElement('span');
+    a.style.cssText = 'display:inline-flex;width:44px;height:44px;border-radius:50%;background:#D5E4DD center/cover;align-items:center;justify-content:center;margin-right:10px;vertical-align:middle;font-size:24px';
+    avatar(a, p);
+    $('profil').prepend(a);
+  }
   role = p ? p.role : '';
 }
 auth.onAuthStateChanged(u => {
