@@ -35,6 +35,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <h1>Créer un compte</h1>
 <label><input type="radio" name="role" value="client" checked style="width:auto;height:auto"> Client</label>
 <label><input type="radio" name="role" value="annonceur" style="width:auto;height:auto"> Annonceur</label>
+<label><input type="radio" name="role" value="agence" style="width:auto;height:auto"> Agence immobilière</label>
 <input id="nom" placeholder="Nom complet (pour créer un compte)">
 <input id="tel" type="tel" placeholder="Numéro (8 chiffres)">
 <input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)">
@@ -293,7 +294,7 @@ function connecter() {
 }
 function montrerProfil(p) {
   $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
-  $('btnMes').hidden = !p || p.role !== 'annonceur';
+  $('btnMes').hidden = !p || !['annonceur', 'agence'].includes(p.role);
 }
 auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
