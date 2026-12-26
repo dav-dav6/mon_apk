@@ -50,7 +50,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <button onclick="creer()">Créer mon compte</button>
 <button class="clair" onclick="connecter()">J’ai déjà un compte : me connecter</button>
 <p id="erreur" style="color:#A32D2D;margin:0"></p>
-<small>Version d’essai : les messages sont des exemples.</small>
+<small>Version d’essai : merci de signaler tout problème.</small>
 </section>
 
 <section id="accueil">
@@ -78,6 +78,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <h1 id="titreDetail" style="margin:0"></h1>
 <strong id="prixDetail"></strong>
 <div class="carte" id="infoDetail"></div>
+<button id="btnChat" onclick="discuter()">💬 Discuter dans l’application</button>
 <a class="btn" id="wa" target="_blank" rel="noopener">Discuter sur WhatsApp</a>
 <a class="btn jaune" id="carteLien" target="_blank" rel="noopener">Localisation</a>
 <a class="btn clair" id="tiktok" target="_blank" rel="noopener">Visitez leur TikTok</a>
@@ -105,11 +106,15 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <section id="discussion">
-<h1>Discussion</h1>
-<div id="messages" style="display:flex;flex-direction:column;gap:10px">
-<div class="msg">Bonsoir, comment puis-je vous aider ?</div>
-</div>
-<input id="texte" placeholder="Votre message">
+<h1>Discussions</h1>
+<div id="conversations"></div>
+</section>
+
+<section id="chat">
+<button class="clair" onclick="mesDiscussions()">← Toutes les discussions</button>
+<h1 id="titreChat" style="margin:0;font-size:22px"></h1>
+<div id="messages" style="display:flex;flex-direction:column;gap:10px"></div>
+<input id="texte" maxlength="1000" placeholder="Votre message">
 <button onclick="envoyer()">Envoyer</button>
 </section>
 
@@ -150,7 +155,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 
 <nav id="menu">
 <button onclick="aller('accueil')">🏠 Accueil</button>
-<button onclick="aller('discussion')">💬 Discussion</button>
+<button onclick="mesDiscussions()" data-onglet="'discussion'">💬 Discussion</button>
 <button onclick="aller('parametres')">⚙️ Paramètres</button>
 </nav>
 
@@ -160,9 +165,10 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <script>
 const $ = id => document.getElementById(id);
 function aller(id) {
-  const onglet = id === 'discussion' ? 'discussion' : ['parametres', 'profilPage', 'mes'].includes(id) ? 'parametres' : 'accueil';
+  if (id !== 'chat' && arret) { arret(); arret = null; }
+  const onglet = ['discussion', 'chat'].includes(id) ? 'discussion' : ['parametres', 'profilPage', 'mes'].includes(id) ? 'parametres' : 'accueil';
   document.querySelectorAll('#menu button').forEach(b => {
-    const actif = b.getAttribute('onclick').includes("'" + onglet + "'");
+    const actif = (b.dataset.onglet || b.getAttribute('onclick')).includes("'" + onglet + "'");
     b.classList.toggle('actif', actif);
     if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
@@ -223,7 +229,8 @@ function signaler() {
     .catch(e => alert('Échec : ' + (e.code || e.message)));
 }
 function ouvrir(a, id) {
-  annonceOuverte = { id: id, titre: a.titre };
+  annonceOuverte = { id: id, titre: a.titre, uid: a.uid };
+  $('btnChat').hidden = a.uid === auth.currentUser.uid;
   $('photosDetail').replaceChildren(...(a.photos || []).map(image));
   $('titreDetail').textContent = a.titre;
   $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
@@ -309,14 +316,63 @@ function publier() {
 function filtrer(t) {
   [...$('cartes').children].forEach(c => c.hidden = !c.textContent.toLowerCase().includes(t.toLowerCase()));
 }
+let arret = null, convOuverte = null;
+function mesDiscussions() {
+  aller('discussion');
+  const boite = $('conversations');
+  boite.textContent = 'Chargement…';
+  const moi = auth.currentUser.uid;
+  db.collection('conversations').where('participants', 'array-contains', moi).get().then(r => {
+    boite.textContent = r.empty ? 'Aucune discussion. Ouvrez une annonce pour écrire à son auteur.' : '';
+    r.docs.sort((x, y) => y.data().date - x.data().date).forEach(d => {
+      const c = d.data();
+      const e = texte('div', '');
+      e.className = 'carte';
+      e.style.marginBottom = '12px';
+      const qui = c.participants[0] === moi ? '' : ' · ' + c.nomClient;
+      e.append(texte('strong', c.titre + qui), texte('div', c.dernier || 'Pas encore de message'));
+      e.onclick = () => ouvrirChat(d.id, c.titre + qui);
+      boite.appendChild(e);
+    });
+  }).catch(e => boite.textContent = 'Échec : ' + (e.code || e.message));
+}
+function discuter() {
+  const moi = auth.currentUser.uid, a = annonceOuverte;
+  const ref = db.collection('conversations').doc(a.id + '_' + moi);
+  ref.get().then(d => d.exists ? null : ref.set({
+    annonce: a.id,
+    titre: a.titre,
+    participants: [moi, a.uid],
+    nomClient: (profilActuel && profilActuel.nom) || 'Client',
+    dernier: '',
+    date: Date.now()
+  })).then(() => ouvrirChat(ref.id, a.titre))
+    .catch(e => alert('Échec : ' + (e.code || e.message)));
+}
+function ouvrirChat(id, titre) {
+  aller('chat');
+  if (arret) arret();
+  convOuverte = id;
+  $('titreChat').textContent = titre;
+  $('messages').textContent = 'Chargement…';
+  arret = db.collection('conversations').doc(id).collection('messages').orderBy('date').onSnapshot(r => {
+    $('messages').textContent = r.empty ? 'Écrivez le premier message.' : '';
+    r.forEach(d => {
+      const m = texte('div', d.data().texte);
+      m.className = d.data().uid === auth.currentUser.uid ? 'msg moi' : 'msg';
+      $('messages').appendChild(m);
+    });
+    window.scrollTo(0, document.body.scrollHeight);
+  }, e => $('messages').textContent = 'Échec : ' + (e.code || e.message));
+}
 function envoyer() {
   const t = $('texte').value.trim();
   if (!t) return;
-  const m = document.createElement('div');
-  m.className = 'msg moi';
-  m.textContent = t;
-  $('messages').appendChild(m);
   $('texte').value = '';
+  const ref = db.collection('conversations').doc(convOuverte), date = Date.now();
+  ref.collection('messages').add({ uid: auth.currentUser.uid, texte: t, date: date })
+    .then(() => ref.update({ dernier: t.slice(0, 80), date: date }))
+    .catch(e => { $('texte').value = t; alert('Échec : ' + (e.code || e.message)); });
 }
 function bientot() { alert('Bientôt disponible'); }
 
