@@ -11,7 +11,7 @@ body{margin:0 auto;max-width:480px;padding:20px 20px 90px;font-family:sans-serif
 h1{font-size:27px}
 section{display:none;flex-direction:column;gap:14px}
 section.on{display:flex}
-input{width:100%;height:50px;border:1px solid #B9C8C2;border-radius:14px;padding:0 16px;font-size:16px;background:#fff}
+select,input{width:100%;height:50px;border:1px solid #B9C8C2;border-radius:14px;padding:0 16px;font-size:16px;background:#fff}
 button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color:#fff;font:bold 16px sans-serif;text-align:center;padding:15px;text-decoration:none}
 .clair{background:#fff;color:#14231F}
 .jaune{background:#F2B705;color:#14231F}
@@ -37,7 +37,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <button onclick="creer()">Créer mon compte</button>
 <button class="clair" onclick="connecter()">J’ai déjà un compte : me connecter</button>
 <p id="erreur" style="color:#A32D2D;margin:0"></p>
-<small>Version d’essai : les annonces et les messages sont des exemples.</small>
+<small>Version d’essai : les messages sont des exemples.</small>
 </section>
 
 <section id="accueil">
@@ -57,13 +57,30 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <section id="detail">
-<div class="photo" style="height:220px">Photo</div>
 <h1 id="titreDetail" style="margin:0"></h1>
-<strong>[Prix] FCFA</strong>
-<div class="carte">Annonce d’exemple</div>
-<button onclick="aller('discussion')">Discuter avec l’annonceur</button>
-<button class="clair" onclick="bientot()">Ouvrir WhatsApp</button>
-<div class="grille"><button class="clair" onclick="bientot()" style="min-height:50px;font-size:15px">Visitez leur TikTok</button><button class="jaune" onclick="bientot()" style="min-height:50px;font-size:15px">Localisation</button></div>
+<strong id="prixDetail"></strong>
+<div class="carte" id="infoDetail"></div>
+<a class="btn" id="wa" target="_blank" rel="noopener">Discuter sur WhatsApp</a>
+<a class="btn jaune" id="carteLien" target="_blank" rel="noopener">Localisation</a>
+<a class="btn clair" id="tiktok" target="_blank" rel="noopener">Visitez leur TikTok</a>
+</section>
+
+<section id="publier">
+<h1>Publier une annonce</h1>
+<input id="aTitre" maxlength="80" placeholder="Titre (ex. Chambre salon)">
+<select id="aType"><option>Maisons</option><option>Chambres</option><option>Hôtels</option><option>Restaurants</option></select>
+<input id="aQuartier" maxlength="60" placeholder="Quartier (ex. Adidogomé)">
+<input id="aPrix" type="number" min="0" placeholder="Prix en FCFA">
+<input id="aWa" type="tel" placeholder="Numéro WhatsApp (8 chiffres)">
+<input id="aTiktok" type="url" placeholder="Lien TikTok (facultatif)">
+<button id="btnPublier" onclick="publier()">Publier</button>
+<p id="retour" style="margin:0;color:#A32D2D"></p>
+</section>
+
+<section id="mes">
+<h1>Mes annonces</h1>
+<button onclick="aller('publier')">Publier une annonce</button>
+<div id="mesCartes"></div>
 </section>
 
 <section id="discussion">
@@ -79,7 +96,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <h1>Paramètres</h1>
 <div class="carte" id="profil"></div>
 <button class="clair" onclick="bientot()">Mon profil</button>
-<button class="clair" onclick="bientot()">Mes annonces</button>
+<button class="clair" id="btnMes" onclick="mesAnnonces()" hidden>Mes annonces</button>
 <button class="clair" onclick="bientot()">Notifications</button>
 <button class="clair" onclick="bientot()">Langue : français</button>
 <button class="clair" onclick="bientot()">Mot de passe</button>
@@ -100,31 +117,88 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const annonces = {
-  Maisons: ['Villa 3 chambres, Bè', 'Maison 2 chambres, Agoè'],
-  Chambres: ['Chambre salon, Adidogomé', 'Studio meublé, Tokoin'],
-  'Hôtels': ['Hôtel exemple, Tokoin'],
-  Restaurants: ['Restaurant exemple, Agoè']
-};
 function aller(id) {
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
   $('menu').style.display = id === 'inscription' ? 'none' : 'flex';
   window.scrollTo(0, 0);
 }
+function texte(balise, contenu) {
+  const e = document.createElement(balise);
+  e.textContent = contenu;
+  return e;
+}
+function carte(a) {
+  const c = texte('div', '');
+  c.className = 'carte';
+  c.style.marginBottom = '12px';
+  c.append(texte('strong', a.titre), texte('div', a.quartier + ' · ' + a.prix.toLocaleString('fr-FR') + ' FCFA'));
+  return c;
+}
+function ouvrir(a) {
+  $('titreDetail').textContent = a.titre;
+  $('prixDetail').textContent = a.prix.toLocaleString('fr-FR') + ' FCFA';
+  $('infoDetail').textContent = a.type + ' · ' + a.quartier;
+  $('wa').href = 'https://wa.me/228' + a.whatsapp + '?text=' + encodeURIComponent('Bonjour, je suis intéressé par : ' + a.titre);
+  $('carteLien').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.quartier + ', Lomé, Togo');
+  const t = (a.tiktok || '').startsWith('https://');
+  $('tiktok').hidden = !t;
+  if (t) $('tiktok').href = a.tiktok;
+  aller('detail');
+}
+function charger(champ, valeur, boite, afficher) {
+  boite.textContent = 'Chargement…';
+  db.collection('annonces').where(champ, '==', valeur).get().then(r => {
+    boite.textContent = r.empty ? 'Aucune annonce pour le moment.' : '';
+    r.docs.sort((x, y) => y.data().date - x.data().date).forEach(d => boite.appendChild(afficher(d)));
+  }).catch(e => boite.textContent = 'Échec : ' + (e.code || e.message));
+}
+let typeAffiche = '';
 function liste(type) {
+  typeAffiche = type;
   $('titreListe').textContent = type;
   $('recherche').value = '';
-  $('cartes').innerHTML = '';
-  annonces[type].forEach(nom => {
-    const c = document.createElement('div');
-    c.className = 'carte';
-    c.style.marginBottom = '12px';
-    c.innerHTML = '<div class="photo">Photo</div><strong></strong><br>[Prix] FCFA';
-    c.querySelector('strong').textContent = nom;
-    c.onclick = () => { $('titreDetail').textContent = nom; aller('detail'); };
-    $('cartes').appendChild(c);
-  });
   aller('liste');
+  charger('type', type, $('cartes'), d => {
+    const c = carte(d.data());
+    c.onclick = () => ouvrir(d.data());
+    return c;
+  });
+}
+function mesAnnonces() {
+  aller('mes');
+  charger('uid', auth.currentUser.uid, $('mesCartes'), d => {
+    const c = carte(d.data());
+    const b = texte('button', 'Supprimer');
+    b.className = 'clair';
+    b.style.color = '#A32D2D';
+    b.onclick = () => { if (confirm('Supprimer cette annonce ?')) d.ref.delete().then(mesAnnonces).catch(e => alert(e.code)); };
+    c.appendChild(b);
+    return c;
+  });
+}
+function publier() {
+  const a = {
+    titre: $('aTitre').value.trim(),
+    type: $('aType').value,
+    quartier: $('aQuartier').value.trim(),
+    prix: Number($('aPrix').value),
+    whatsapp: $('aWa').value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, ''),
+    tiktok: $('aTiktok').value.trim(),
+    uid: auth.currentUser.uid,
+    date: Date.now()
+  };
+  if (!a.titre || !a.quartier || !(a.prix > 0) || a.whatsapp.length !== 8) {
+    $('retour').textContent = 'Remplissez le titre, le quartier, le prix et un numéro WhatsApp à 8 chiffres.';
+    return;
+  }
+  $('btnPublier').disabled = true;
+  $('retour').textContent = 'Publication…';
+  db.collection('annonces').add(a).then(() => {
+    ['aTitre', 'aQuartier', 'aPrix', 'aWa', 'aTiktok'].forEach(i => $(i).value = '');
+    $('retour').textContent = '';
+    mesAnnonces();
+  }).catch(e => $('retour').textContent = 'Échec : ' + (e.code || e.message))
+    .finally(() => $('btnPublier').disabled = false);
 }
 function filtrer(t) {
   [...$('cartes').children].forEach(c => c.hidden = !c.textContent.toLowerCase().includes(t.toLowerCase()));
@@ -180,6 +254,7 @@ function connecter() {
 }
 function montrerProfil(p) {
   $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
+  $('btnMes').hidden = !p || p.role !== 'annonceur';
 }
 auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
