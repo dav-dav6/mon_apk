@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon app</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:20px 20px 90px;font-family:sans-serif;background:#F6F8F5;color:#14231F}
+h1{font-size:27px}
+section{display:none;flex-direction:column;gap:14px}
+section.on{display:flex}
+input{width:100%;height:50px;border:1px solid #B9C8C2;border-radius:14px;padding:0 16px;font-size:16px;background:#fff}
+button,.btn{min-height:50px;border:0;border-radius:14px;background:#0B5D4B;color:#fff;font:bold 16px sans-serif;text-align:center;padding:15px;text-decoration:none}
+.clair{background:#fff;color:#14231F}
+.jaune{background:#F2B705;color:#14231F}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grille button{min-height:100px;font-size:18px}
+.carte{background:#fff;border-radius:14px;padding:14px}
+.photo{height:140px;border-radius:14px;background:#D5E4DD;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.msg{max-width:80%;padding:12px;border-radius:16px;background:#fff;align-self:flex-start}
+.moi{background:#0B5D4B;color:#fff;align-self:flex-end}
+nav{position:fixed;bottom:0;left:0;right:0;display:none;gap:6px;padding:8px;background:#fff}
+nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
+</style>
+</head>
+<body>
+
+<section id="inscription" class="on">
+<h1>Créer un compte</h1>
+<label><input type="radio" name="role" value="client" checked style="width:auto;height:auto"> Client</label>
+<label><input type="radio" name="role" value="annonceur" style="width:auto;height:auto"> Annonceur</label>
+<input id="nom" placeholder="Nom complet (pour créer un compte)">
+<input id="tel" type="tel" placeholder="Numéro (8 chiffres)">
+<input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)">
+<button onclick="creer()">Créer mon compte</button>
+<button class="clair" onclick="connecter()">J’ai déjà un compte : me connecter</button>
+<p id="erreur" style="color:#A32D2D;margin:0"></p>
+<small>Version d’essai : les annonces et les messages sont des exemples.</small>
+</section>
+
+<section id="accueil">
+<h1>Trouvez votre place à Lomé</h1>
+<div class="grille">
+<button onclick="liste('Maisons')">Maisons</button>
+<button class="jaune" onclick="liste('Chambres')">Chambres</button>
+<button class="clair" onclick="liste('Hôtels')">Hôtels</button>
+<button class="clair" onclick="liste('Restaurants')">Restaurants</button>
+</div>
+</section>
+
+<section id="liste">
+<h1 id="titreListe"></h1>
+<input placeholder="Chercher un quartier" oninput="filtrer(this.value)" id="recherche">
+<div id="cartes"></div>
+</section>
+
+<section id="detail">
+<div class="photo" style="height:220px">Photo</div>
+<h1 id="titreDetail" style="margin:0"></h1>
+<strong>[Prix] FCFA</strong>
+<div class="carte">Annonce d’exemple</div>
+<button onclick="aller('discussion')">Discuter avec l’annonceur</button>
+<button class="clair" onclick="bientot()">Ouvrir WhatsApp</button>
+<div class="grille"><button class="clair" onclick="bientot()" style="min-height:50px;font-size:15px">Visitez leur TikTok</button><button class="jaune" onclick="bientot()" style="min-height:50px;font-size:15px">Localisation</button></div>
+</section>
+
+<section id="discussion">
+<h1>Discussion</h1>
+<div id="messages" style="display:flex;flex-direction:column;gap:10px">
+<div class="msg">Bonsoir, comment puis-je vous aider ?</div>
+</div>
+<input id="texte" placeholder="Votre message">
+<button onclick="envoyer()">Envoyer</button>
+</section>
+
+<section id="parametres">
+<h1>Paramètres</h1>
+<div class="carte" id="profil"></div>
+<button class="clair" onclick="bientot()">Mon profil</button>
+<button class="clair" onclick="bientot()">Mes annonces</button>
+<button class="clair" onclick="bientot()">Notifications</button>
+<button class="clair" onclick="bientot()">Langue : français</button>
+<button class="clair" onclick="bientot()">Mot de passe</button>
+<button class="clair" onclick="bientot()">Confidentialité</button>
+<button class="clair" onclick="bientot()">Aide et contact</button>
+<button class="clair" onclick="bientot()">Signaler un problème</button>
+<button onclick="auth.signOut()">Se déconnecter</button>
+</section>
+
+<nav id="menu">
+<button onclick="aller('accueil')">Accueil</button>
+<button onclick="aller('discussion')">Discussion</button>
+<button onclick="aller('parametres')">Paramètres</button>
+</nav>
+
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const annonces = {
+  Maisons: ['Villa 3 chambres, Bè', 'Maison 2 chambres, Agoè'],
+  Chambres: ['Chambre salon, Adidogomé', 'Studio meublé, Tokoin'],
+  'Hôtels': ['Hôtel exemple, Tokoin'],
+  Restaurants: ['Restaurant exemple, Agoè']
+};
+function aller(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  $('menu').style.display = id === 'inscription' ? 'none' : 'flex';
+  window.scrollTo(0, 0);
+}
+function liste(type) {
+  $('titreListe').textContent = type;
+  $('recherche').value = '';
+  $('cartes').innerHTML = '';
+  annonces[type].forEach(nom => {
+    const c = document.createElement('div');
+    c.className = 'carte';
+    c.style.marginBottom = '12px';
+    c.innerHTML = '<div class="photo">Photo</div><strong></strong><br>[Prix] FCFA';
+    c.querySelector('strong').textContent = nom;
+    c.onclick = () => { $('titreDetail').textContent = nom; aller('detail'); };
+    $('cartes').appendChild(c);
+  });
+  aller('liste');
+}
+function filtrer(t) {
+  [...$('cartes').children].forEach(c => c.hidden = !c.textContent.toLowerCase().includes(t.toLowerCase()));
+}
+function envoyer() {
+  const t = $('texte').value.trim();
+  if (!t) return;
+  const m = document.createElement('div');
+  m.className = 'msg moi';
+  m.textContent = t;
+  $('messages').appendChild(m);
+  $('texte').value = '';
+}
+function bientot() { alert('Bientôt disponible'); }
+
+firebase.initializeApp({
+  apiKey: "AIzaSyAojK0A4PpF0hTvw1pPnPP3wNhasZ9eerA",
+  authDomain: "mon-apk-13931.firebaseapp.com",
+  projectId: "mon-apk-13931",
+  storageBucket: "mon-apk-13931.firebasestorage.app",
+  messagingSenderId: "118571560994",
+  appId: "1:118571560994:web:aa672a216ef57ddc3b5a7b"
+});
+const auth = firebase.auth();
+const db = firebase.firestore();
+let nouveau = null;
+function identifiants() {
+  const tel = $('tel').value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, '');
+  const mdp = $('mdp').value;
+  if (tel.length !== 8 || mdp.length < 6) {
+    $('erreur').textContent = 'Entrez un numéro à 8 chiffres et un mot de passe d’au moins 6 caractères.';
+    return null;
+  }
+  $('erreur').textContent = 'Patientez…';
+  return [tel + '@mon-apk.example', mdp];
+}
+function erreur(e) { $('erreur').textContent = 'Échec : ' + (e.code || e.message); }
+function creer() {
+  const nom = $('nom').value.trim();
+  if (!nom) { $('erreur').textContent = 'Entrez votre nom.'; return; }
+  const i = identifiants();
+  if (!i) return;
+  nouveau = { nom: nom, role: document.querySelector('[name=role]:checked').value };
+  auth.createUserWithEmailAndPassword(...i)
+    .then(r => db.collection('users').doc(r.user.uid).set(nouveau))
+    .then(() => montrerProfil(nouveau))
+    .catch(erreur);
+}
+function connecter() {
+  nouveau = null;
+  const i = identifiants();
+  if (i) auth.signInWithEmailAndPassword(...i).catch(erreur);
+}
+function montrerProfil(p) {
+  $('profil').textContent = p ? p.nom + ' (' + p.role + ')' : '';
+}
+auth.onAuthStateChanged(u => {
+  $('erreur').textContent = '';
+  if (!u) { montrerProfil(null); aller('inscription'); return; }
+  $('mdp').value = '';
+  aller('accueil');
+  db.collection('users').doc(u.uid).get().then(d => montrerProfil(d.data() || nouveau)).catch(erreur);
+});
+</script>
+</body>
+</html>
