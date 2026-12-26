@@ -38,7 +38,7 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <label><input type="radio" name="role" value="agence" style="width:auto;height:auto"> Agence immobilière</label>
 <input id="nom" placeholder="Nom complet (pour créer un compte)">
 <input id="tel" type="tel" placeholder="Numéro (8 chiffres)">
-<input id="mdp" type="password" placeholder="Mot de passe (6 caractères minimum)">
+<div style="position:relative"><input id="mdp" style="padding-right:56px" type="password" placeholder="Mot de passe (6 caractères minimum)"><button type="button" id="oeil" aria-label="Voir le mot de passe" onclick="voirMdp()" style="position:absolute;right:2px;top:0;width:50px;height:50px;min-height:0;padding:0;background:none;color:#14231F;font-size:22px">👁️</button></div>
 <button onclick="creer()">Créer mon compte</button>
 <button class="clair" onclick="connecter()">J’ai déjà un compte : me connecter</button>
 <p id="erreur" style="color:#A32D2D;margin:0"></p>
@@ -265,6 +265,12 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const db = firebase.firestore();
 let nouveau = null;
+function voirMdp() {
+  const cache = $('mdp').type === 'password';
+  $('mdp').type = cache ? 'text' : 'password';
+  $('oeil').textContent = cache ? '🙈' : '👁️';
+  $('oeil').setAttribute('aria-label', cache ? 'Masquer le mot de passe' : 'Voir le mot de passe');
+}
 function identifiants() {
   const tel = $('tel').value.replace(/\D/g, '').replace(/^228(?=\d{8}$)/, '');
   const mdp = $('mdp').value;
