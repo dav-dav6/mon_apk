@@ -137,7 +137,6 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 </section>
 
 <section id="chat">
-<button class="clair" onclick="mesDiscussions()">← Toutes les discussions</button>
 <h1 id="titreChat" style="margin:0;font-size:22px"></h1>
 <div id="messages" style="display:flex;flex-direction:column;gap:10px"></div>
 <input id="texte" maxlength="1000" placeholder="Votre message">
@@ -190,7 +189,13 @@ nav button{flex:1;padding:8px;background:#fff;color:#0B5D4B}
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+let parRetour = false;
 function aller(id) {
+  const avant = document.querySelector('section.on').id;
+  if (!parRetour && id !== avant) {
+    const remplace = id === 'connexion' || (['connexion', 'choix'].includes(avant) && id !== 'inscription') || (inscription && id === 'profilPage');
+    history[remplace ? 'replaceState' : 'pushState']({ p: id }, '');
+  }
   if (id !== 'chat' && arret) { arret(); arret = null; }
   const onglet = ['discussion', 'chat'].includes(id) ? 'discussion' : ['parametres', 'profilPage', 'mes'].includes(id) ? 'parametres' : 'accueil';
   document.querySelectorAll('#menu button').forEach(b => {
@@ -547,6 +552,8 @@ function finirInscription() {
 function ouvrirProfil() {
   $('titreProfil').textContent = inscription ? 'Étape 2 sur 2 : votre profil' : 'Mon profil';
   $('passer').hidden = !inscription;
+  const r = $('profilPage').querySelector('.retour');
+  if (r) r.hidden = inscription;
   const p = profilActuel || {};
   ['Nom', 'Ville', 'Quartier', 'Wa', 'Bio'].forEach(c => $('p' + c).value = p[c.toLowerCase()] || '');
   $('pIcone').value = p.icone || '👤';
@@ -627,6 +634,27 @@ function montrerProfil(p) {
   }
   role = p ? p.role : '';
 }
+['inscription', 'liste', 'detail', 'publier', 'mes', 'discussion', 'chat', 'profilPage', 'parametres'].forEach(id => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'clair retour';
+  b.textContent = '← Retour';
+  b.style.cssText = 'align-self:flex-start;min-height:44px;padding:10px 16px';
+  b.onclick = () => history.back();
+  $(id).prepend(b);
+});
+history.replaceState({ p: 'connexion' }, '');
+window.addEventListener('popstate', e => {
+  const id = (e.state && e.state.p) || 'accueil';
+  const ouverte = ['connexion', 'inscription'].includes(id);
+  if (auth.currentUser && inscription) { inscription = false; history.replaceState({ p: 'accueil' }, ''); }
+  else if (auth.currentUser && (ouverte || id === 'choix')) { history.back(); return; }
+  const cible = !auth.currentUser && !ouverte ? 'connexion' : (history.state && history.state.p) || id;
+  parRetour = true;
+  if (cible === 'chat') ouvrirChat(convOuverte, $('titreChat').textContent);
+  else aller(cible);
+  parRetour = false;
+});
 auth.onAuthStateChanged(u => {
   $('erreur').textContent = '';
   $('cErreur').textContent = '';
